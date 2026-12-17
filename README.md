@@ -1,44 +1,72 @@
 # SME Acquisition Screener
 
+<!-- DEMO VIDEO GOES HERE -->
+
+*Find small Australian businesses worth buying, rank them against an investment thesis, and see exactly why each one made the list.*
+
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-245777)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-00786e)](LICENSE)
 [![Tests](https://github.com/uwaysm/sme-acquisition-screener/actions/workflows/tests.yml/badge.svg)](https://github.com/uwaysm/sme-acquisition-screener/actions/workflows/tests.yml)
 
-Turn Australian business directories and for-sale listings into a ranked outreach list. The screener reconciles duplicate records, applies an acquisition thesis from YAML and shows how each business earned its score. Run a repeatable batch from the command line or explore the sample portfolio in Streamlit. Screening and exports work offline without credentials.
+## What it does
 
-**Sample data is synthetic.** The 300 businesses, owners, identifiers and financials are fictional. Never use the demonstration list for outreach. A separate, trimmed public listing fixture is used only in offline tests.
+Search fund and private equity analysts spend a lot of time looking for small and medium-sized businesses that might be worth buying. This tool does the first pass for them. It gathers businesses from directories and public for-sale listings, removes businesses that appear more than once, and compares each one with the buyer's investment thesis: the industry, location, size, earnings and signs that the owner may be ready to sell or retire. It then produces a ranked shortlist, and for every business it explains in plain English why it scored the way it did. The shortlist can be downloaded as a spreadsheet for outreach.
 
-## Why this matters for searchers
+## Why it matters
 
-A search fund pursuing entrepreneurship through acquisition (ETA) may review hundreds of businesses before making a handful of calls. A consistent screen helps an intern work through a large directory while keeping the searcher's geography, operating history and earnings preferences visible. Combining permitted directory data with broker listings also supports proprietary deal sourcing beyond the advertised market.
+- **Saves hours of manual screening.** Hundreds of businesses can be reviewed against the thesis in seconds, so analysts spend their time on the best candidates instead of sorting spreadsheets.
+- **Consistent scoring.** Every business is judged against the same criteria, so the shortlist doesn't depend on who did the screening.
+- **Explainable results.** Each score comes with a breakdown and a reason for every criterion, which makes it easy to defend the shortlist to a partner or investor.
+- **Better deal sourcing.** Combining directories with for-sale listings helps a searcher find more potential targets, including businesses that aren't widely marketed.
 
-A weekly workflow might look like this.
+## Screenshots
 
-1. Save dated directory exports and permitted listing snapshots locally. Map headings and review the duplicate clusters.
-2. Screen the combined sources against the agreed thesis. Inspect the top 25 alongside their missing fields and reasons.
-3. Verify identity, recurring contracts, earnings quality and ownership context with primary evidence. Select candidates for appropriate outreach and record follow-up in the team's CRM.
-4. Keep the input snapshot, thesis and workbook together so next week's changes can be explained.
+**The dashboard: choose a thesis, run the screen and see the ranked shortlist.**
 
-### Sample run
+![SME Acquisition Screener dashboard showing the ranked shortlist](docs/img/dashboard.png)
 
-The bundled Perth thesis gives the following result with the default weights.
+**Why a business scored the way it did: points for each criterion, with a plain-English reason for each.**
 
-| Input rows | Duplicate rows merged | Unique businesses | Pass WA filter | Tier A |
-| ---: | ---: | ---: | ---: | ---: |
-| 325 | 25 | 300 | 141 | 12 |
+![Score breakdown and reasons for a single target, with a map and charts](docs/img/breakdown.png)
 
-## Features
+## Results at a glance
 
-- CSV and Excel imports with optional heading maps, Australian state and currency handling, and indicative ANZSIC division codes.
-- Exact ABN and locality-constrained fuzzy matching with a source and merge audit trail.
-- Three editable theses, required filters, partial credit for missing fields and per-target explanations.
-- Dashboard with weight sliders, shortlist filters, geographic distribution, score contributions and downloads.
-- Paired CSV and formatted Excel exports with frozen headers, autofilters, AUD formats, criteria and score breakdown sheets.
-- Optional, rate-limited Bsale snapshot command and offline fixture tests.
+These figures come from a sample run using the bundled Perth & WA services thesis. The sample is **synthetic** (300 fictional Australian businesses, listed 325 times across two made-up directories). The optional live mode also collects **real public listings from bsale.com.au**.
 
-## Run the demo
+| | Sample run |
+| --- | ---: |
+| Business records screened | 325 |
+| Duplicates found and merged | 25 |
+| Unique businesses after merging | 300 |
+| Businesses in WA that passed the must-have rules | 141 |
+| Top-tier (A) targets | 12 |
+| Highest score | 95.99 / 100 (Dorobryn Fire Safety, a fictional sample business) |
 
-Use Python 3.11 or newer. From the repository root, create an environment, install the project and run the Perth screen.
+When 40 real public bsale.com.au listings from WA were added, the screen reviewed 365 records and 340 unique businesses. Listing pages rarely show revenue or earnings, so those listings receive partial-data scores and need follow-up before they're prioritised.
+
+*The sample data is fictional and is only for demonstration. Don't use it for real outreach.*
+
+## Key features
+
+- **Set your own investment thesis:** industry, state, revenue, earnings, margin, distance from a city, business maturity, repeat revenue and signs the owner may be selling.
+- **Three ready-made theses:** Perth & WA services, national healthcare and a classic search fund thesis.
+- **Removes duplicates** that appear in more than one source, and keeps a record of what was merged.
+- **Ranks and grades** every business out of 100, with an A, B or C tier.
+- **Explains every score**, criterion by criterion.
+- **Interactive dashboard** to adjust the importance of each criterion, filter the shortlist, see where businesses are on a map and download results.
+- **Spreadsheet exports** (CSV and formatted Excel) ready to share with a team.
+- **Optional live collection** of public bsale.com.au for-sale listings, which respects the site's robots.txt rules and pauses between requests.
+- **Works offline** with no accounts, API keys or paid services.
+
+---
+
+## For developers
+
+The rest of this README covers installation, commands, configuration and how the scoring works.
+
+### Quickstart
+
+Python 3.11 or newer. From the repository root:
 
 ```bash
 python -m venv .venv
@@ -49,27 +77,27 @@ sme-screener explain SYN-270 --criteria criteria/example_perth_services.yaml --i
 streamlit run app/streamlit_app.py
 ```
 
-The screen writes `exports/shortlist.csv` and `exports/shortlist.xlsx`. In this sample, Dorobryn Fire Safety (`SYN-270`) ranks first at 95.99. For another result, use `sme-screener explain <ID> --criteria criteria/example_perth_services.yaml --input data/sample`, replacing `<ID>` with the retained ID. Explanations recompute the screen, so repeat the same inputs, mapping and criteria.
+`screen` writes `exports/shortlist.csv` and `exports/shortlist.xlsx`. `explain` prints the score breakdown for one target; repeat the same inputs and criteria as the screen.
 
-The dashboard opens on the sample portfolio. Choose a thesis or upload a YAML file. **Thesis** shows the active requirements and normalised weights. **Run screen** reloads the sample. Filters narrow the table, charts and downloads while preserving the overall ranks and summary counts. Select a business below the table to inspect its score.
+The Streamlit dashboard opens on the sample data. Choose a thesis or upload a YAML file, adjust weights under **Edit weights**, read the active requirements under **Thesis**, and click **Run screen**. Filters narrow the table, charts and downloads while keeping overall ranks and summary counts. Select a business under the table to see its breakdown.
 
-To inspect the merge decisions separately, run `sme-screener dedupe --input data/sample --out exports/unique.csv`. This also writes `exports/unique_merges.csv`.
-
-### Screenshots
-
-With the app running and Playwright and Chromium already available, use a second terminal in the same environment.
+To inspect merges separately:
 
 ```bash
-python scripts/capture_screenshots.py --url http://localhost:8501
+sme-screener dedupe --input data/sample --out exports/unique.csv   # also writes exports/unique_merges.csv
 ```
 
-The script saves 1600 × 1000 stills to `docs/img/dashboard.png` and `docs/img/breakdown.png`.
+To regenerate the screenshots, start the dashboard, then in a second terminal (Playwright and Chromium required):
 
-## Directory imports
+```bash
+python scripts/capture_screenshots.py --url http://localhost:8501   # saves docs/img/dashboard.png and breakdown.png
+```
 
-Point `--input` at a CSV, XLSX workbook (first sheet) or directory containing both. Repeat `--input` to combine sources before deduplication. A supplied mapping applies to all inputs. Keep outputs in a separate directory to avoid re-ingesting them. Use UTF-8 CSV and unique record IDs. If omitted, IDs use the filename stem and row number, and the source defaults to the filename stem.
+### Directory imports
 
-The only required field is `business_name`. Optional canonical headings are defined in [Target](src/sme_screener/models.py). Unrecognised columns are ignored. Use a flat YAML file mapping original headings to those fields, for example `data/raw/headings.yaml`.
+`--input` accepts a CSV, an XLSX workbook (first sheet) or a directory containing both. Repeat `--input` to combine sources before de-duplication. A `--mapping` applies to all inputs. Keep outputs in a separate directory so they aren't re-ingested.
+
+Only `business_name` is required. Optional canonical headings are defined in [Target](src/sme_screener/models.py); unrecognised columns are ignored. A flat YAML file can map original headings to those fields, for example `data/raw/headings.yaml`:
 
 ```yaml
 Company: business_name
@@ -86,9 +114,9 @@ sme-screener screen --input data/raw/directory.xlsx \
   --mapping data/raw/headings.yaml --out exports/directory.xlsx
 ```
 
-Use AUD, margins and recurring revenue shares as fractions or percent strings, and whole numbers for ages, employee counts and years. Blank fields, `N/A`, `unknown`, `not disclosed`, `NaN` and `null` are missing. Supply 11-digit ABNs as text. Spaces and hyphens are removed. The importer checks shape only. Sample IDs beginning with `SYN-` are deliberately invalid. Regenerate the [sample](data/sample/README.md) with `python scripts/generate_sample_data.py`.
+Margins and recurring revenue shares can be fractions or percent strings. Blank fields, `N/A`, `unknown`, `not disclosed`, `NaN` and `null` count as missing. Sample IDs beginning with `SYN-` are deliberately invalid ABNs. Regenerate the [sample data](data/sample/README.md) with `python scripts/generate_sample_data.py`.
 
-## Configuration
+### Configuration
 
 Start with [Perth services](criteria/example_perth_services.yaml), [national healthcare](criteria/example_national_healthcare.yaml) or [classic search fund](criteria/example_search_fund_classic.yaml).
 
@@ -103,85 +131,66 @@ criteria:
 
 | YAML key | Meaning |
 | --- | --- |
-| `name` | Required nonempty thesis name |
-| `missing_credit` | Soft score for an unknown value, 0 to 1, default 0.4 |
-| `criteria` | Required mapping of field names below to rules |
+| `name` | Required thesis name |
+| `missing_credit` | Score for an unknown value, 0 to 1, default 0.4 |
+| `criteria` | Mapping of field names to rules |
 | `weight` | Non-negative relative weight, default 0. At least one must be positive |
-| `hard` | Boolean, default false. Exclude missing or out-of-range records when true |
-| `in` | Required nonempty list for categorical rules. Any case-insensitive match passes |
-| `min`, `max` | Inclusive non-negative bounds for numeric rules. Supply one or both |
-| `ideal` | Optional numeric sweet spot strictly inside the supplied bounds |
-| `floor` | Credit at each supplied bound with an ideal, from 0 to 1, default 0.6 |
-| `near` | For location rules, supply `{lat: -31.9523, lon: 115.8613, radius_km: 50, label: Perth CBD}` |
+| `hard` | Exclude records that are missing or outside the rule when true |
+| `in` | List of accepted values for categorical rules (case-insensitive) |
+| `min`, `max` | Inclusive bounds for numeric rules |
+| `ideal` | Optional sweet spot strictly inside the bounds |
+| `floor` | Credit at each bound when an ideal is set, 0 to 1, default 0.6 |
+| `near` | For `location`: `{lat: -31.9523, lon: 115.8613, radius_km: 50, label: Perth CBD}` |
 
-| Criterion | Input and interpretation |
+Supported criteria: `state`, `location`, `industry`, `revenue_aud`, `ebitda_aud`, `ebitda_margin` (derived from revenue and EBITDA if missing), `recurring_revenue_share`, `employees`, `years_operating`, `est_owner_age`, `asking_price_aud` and `succession_signals` (pipe-separated cues such as retirement, succession, health reasons, owner relocating, long tenure, no family successor and owner 60+).
+
+### Matching and scoring
+
+1. **De-duplicate.** Group identical ABNs first. Otherwise compare cleaned names with RapidFuzz token-set similarity of at least 93/100 in the same suburb or postcode, with states agreeing where known. Distinct known ABNs stay separate. The most complete record is kept and fields, sources and signals are combined.
+2. **Hard filters.** Every required rule must pass; a zero-weight rule can still exclude.
+3. **Fit.** Each rule returns a fit from 0 to 1. Missing soft inputs earn `missing_credit`.
+4. **Rank.** Weights are normalised; the score is the sum of `100 × normalised weight × fit`, rounded to two decimals. 80+ is tier A, 60+ is B, the rest C. Ties favour greater data completeness, then ascending ID.
+
+| Rule | How fit is earned |
 | --- | --- |
-| `state` | Australian state or territory code or full name |
-| `location` | Great-circle distance from the target's `lat` and `lon` to the centre in `near` |
-| `recurring_revenue_share` | Fraction of annual revenue that recurs, e.g. 0.7 for 70% |
-| `industry` | Sector label. Common synonyms use the [industry mapping](src/sme_screener/normalise.py) |
-| `succession_signals` | Pipe-separated flags. Recognised cues include retirement, succession, health reasons, owner relocating, long tenure, no family successor and owner 60+ (also accepts `owner over 60`). Use `none` for a known absence |
-| `revenue_aud` | Annual revenue in dollars |
-| `ebitda_aud` | Annual EBITDA in dollars |
-| `ebitda_margin` | EBITDA divided by revenue, e.g. 0.12 for 12%. Derived if missing and both amounts are available with nonzero revenue |
-| `asking_price_aud` | Advertised price in dollars |
-| `employees` | Headcount |
-| `years_operating` | Years since establishment |
-| `est_owner_age` | Estimated age in years when explicitly provided |
+| State and industry | Full credit for a match, zero otherwise. |
+| Numeric band | Without an ideal, any in-band value earns full credit. With an ideal, fit falls linearly from 1 at the ideal to the floor at each bound. |
+| Outside a band | Credit at the nearest bound multiplied by `value / min` below or `max / value` above, floored at zero. |
+| Location | Haversine distance: full credit within the radius, falling linearly to zero at three radii. |
+| Succession | Strongest matching cue plus 0.10 for each additional distinct cue, capped at 1. |
 
-## Matching and scoring methodology
+Scores measure fit to a thesis. They don't establish valuation or willingness to sell; verify earnings and ownership independently.
 
-1. **Resolve identity.** Group identical ABNs first. For unkeyed rows, compare cleaned names using RapidFuzz token-set similarity of at least 93/100 in the same suburb or postcode. Known states must agree for fuzzy matches. Distinct known ABNs stay separate. Prefer the record with the most populated fields, fill gaps and combine sources, URLs and signal flags. Inspect the report for shared trading names and false positives.
-2. **Apply hard filters.** Each required rule must match exactly or fall within its bounds. A zero-weight rule can still exclude. Required rules with positive weights also contribute points.
-3. **Compute fit.** Use the rules below. Missing soft inputs earn `missing_credit`.
-4. **Rank.** Divide each weight by total weight. Sum `100 × normalised weight × fit` and round to two decimals. At least 80 points earns A, at least 60 earns B and the remainder earn C. Ties favour greater data completeness, then ascending ID. Completeness is the observed fraction of all configured criteria, including required rules.
+### Live scraping and ethics
 
-| Rule | How the score is earned |
-| --- | --- |
-| State and industry | A matching choice earns full credit. Other known values earn zero. |
-| Numeric band | Without an ideal, every in-band value earns full credit. With an ideal, fit falls linearly from 1 at the ideal to the floor at each bound. On an unbounded side, fit stays at 1 beyond the ideal. |
-| Outside a numeric band | Multiply the credit at the nearest bound by `max(0, value / min)` below the minimum or `max / value` above the maximum. Negative values below a zero minimum earn zero. |
-| Location | Haversine distance earns full credit through the radius, then falls linearly to zero at three radii. A required location excludes targets beyond the radius or missing either coordinate. |
-| Succession | Use the strongest matching cue and add 0.10 for each additional distinct match, capped at 1. Any match passes a required rule. |
-
-Retirement starts at 0.90, no family successor at 0.80, succession discussions at 0.75, health reasons or relocation at 0.70, owner age 60+ or custom cues at 0.50 and long tenure at 0.25. Where flags are absent, the importer looks for explicit wording in the description and an owner age of at least 60. The sample uses `none` for a known absence of cues.
-
-For the small WA example above, a WA plumber with A$250,000 EBITDA earns 60 industry points and 20 EBITDA points for a total of 80. With undisclosed EBITDA the total falls to 76 and completeness to two-thirds.
-
-Scores measure thesis fit. They cannot establish valuation or willingness to sell. Confirm contracts, transition cues and financial periods independently.
-
-## Live scraping and ethics
-
-Live scraping covers **bsale.com.au search pages only** and respects `robots.txt`. Only the first command below requires internet access. Check the site's current terms and your permission to collect and reuse the data before running it.
+Live scraping covers **bsale.com.au search pages only** and respects `robots.txt`. Check the site's current terms before running it.
 
 ```bash
 sme-screener scrape bsale --region wa --max-pages 2 --out data/raw/bsale_wa.csv
-sme-screener screen --input data/raw/bsale_wa.csv
-sme-screener screen --input data/raw/bsale_wa.csv --input data/sample --out exports/combined.xlsx
+sme-screener screen --criteria criteria/example_perth_services.yaml --input data/raw/bsale_wa.csv
+sme-screener screen --criteria criteria/example_perth_services.yaml --input data/raw/bsale_wa.csv --input data/sample --out exports/combined.xlsx
 ```
 
-The adapter requests robots.txt before each results page, identifies itself with a project user agent, waits at least three seconds between requests and honours longer crawl delays. It treats a missing robots file (404) as no rules. It follows up to three redirects within bsale.com.au and www.bsale.com.au, checking robots again for every redirected results page. It refuses disallowed paths, off-site redirects and other robots verification failures. Requests use a 15-second timeout. Optional `--cache .cache/bsale` stores raw HTML locally and still checks robots on reuse. Avoid retaining unnecessary copies.
+The scraper checks robots.txt before each results page (following up to three same-site redirects), identifies itself with a project user agent, waits at least three seconds between requests, and refuses disallowed paths or off-site redirects. A missing robots file (404) is treated as no rules. Optional `--cache .cache/bsale` stores raw HTML locally.
 
-Only collect permitted public business data. Avoid personal contact details, limit access and retention, and never bypass restrictions. A robots allowance alone cannot establish reuse rights. The parser reads search cards and skips contact controls. Free text can still contain personal information. Review and redact before sharing any exports.
+Only collect permitted public business data, avoid personal contact details, and review exports before sharing. Listing pages rarely disclose revenue or EBITDA, so scraped targets get partial-data scores. POA prices stay missing, and net profit or forecasts are never substituted for EBITDA.
 
-The eight-card fixture captures one page structure. Live markup and policies may change. Prices use the midpoint of advertised ranges and exclude unspecified stock adjustments. POA remains missing. Net profit and forecasts are never substituted for EBITDA. Listing pages rarely disclose EBITDA. Scraped targets receive partial-data scores for missing soft criteria. Review completeness and verify earnings before prioritising a lead.
+### Architecture and testing
 
-## Architecture and testing
-
-See the [pipeline diagram and design notes](docs/architecture.md). From the repository root run the offline suite.
+See the [architecture diagram and design notes](docs/architecture.md).
 
 ```bash
-.venv/bin/pytest -q
+pytest -q
 ```
 
-Tests cover file mapping, normalisation, fixture extraction, mocked HTTP and robots checks, duplicate resolution, validation, scoring and ties, CLI commands, workbook contents and Streamlit AppTest interactions. GitHub Actions runs the suite on Python 3.11 and 3.12.
+97 tests cover file mapping, normalisation, fixture extraction, mocked HTTP and robots checks, de-duplication, validation, scoring and ties, CLI commands, workbook contents and Streamlit AppTest interactions. GitHub Actions runs the suite on Python 3.11 and 3.12.
 
-## Roadmap
+### Roadmap
 
 - Review queue for ambiguous duplicate matches with analyst overrides.
 - Snapshot comparison for new prospects and score changes.
 - Source-specific financial period and verification fields.
 
-## Licence and author
+## Licence
 
 [MIT licence](LICENSE) © 2026 Uways Minty · [Project on GitHub](https://github.com/uwaysm/sme-acquisition-screener)
