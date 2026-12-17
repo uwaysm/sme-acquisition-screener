@@ -1,6 +1,6 @@
 # SME Acquisition Screener
 
-[![Preview of the ranked shortlist, target scorecard and charts](docs/media/demo-preview.gif)](docs/media/demo.mp4)
+https://github.com/user-attachments/assets/9ee3a44a-5986-474f-8722-2bd05d711cc4
 
 [▶ Watch the full demo with narration and captions (MP4, 1 min 21 sec)](docs/media/demo.mp4)
 
