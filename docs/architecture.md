@@ -38,8 +38,8 @@ flowchart LR
   target and returns a ranked pandas frame. Both presentation layers use the
   same breakdown function and `export.py` serializers.
 - Streamlit reads the bundled portfolio. It caches input and recent exports
-  in memory. Its geographic view uses ordinary Plotly coordinates and a
-  schematic coastline, with no map tile provider. The CLI supports private
+  in memory. Its geographic view uses Plotly Scattergeo with a
+  local schematic coastline. Native layers are disabled to avoid TopoJSON downloads. The CLI supports private
   directory files without putting them in the sample directory.
 
 ## Reproducibility and review

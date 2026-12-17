@@ -22,6 +22,7 @@ def _safe(value: object) -> object:
 
 
 def csv_bytes(frame: pd.DataFrame) -> bytes:
+    """Encode a spreadsheet-safe CSV with a UTF-8 byte order mark."""
     return frame.map(_safe).to_csv(index=False, lineterminator="\n").encode("utf-8-sig")
 
 
@@ -29,23 +30,24 @@ def _sheet(book: Workbook, name: str, frame: pd.DataFrame) -> None:
     sheet = book.create_sheet(name)
     sheet.append(list(frame.columns))
     for values in frame.itertuples(index=False, name=None):
-        sheet.append([_safe(v) for v in values])
+        sheet.append([_safe(value) for value in values])
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = sheet.dimensions
     sheet.sheet_view.showGridLines = False
     sheet.row_dimensions[1].height = 25
-    for i, key in enumerate(frame.columns, 1):
-        col = get_column_letter(i)
-        header = sheet.cell(1, i)
+    for index, key in enumerate(frame.columns, 1):
+        col = get_column_letter(index)
+        header = sheet.cell(1, index)
         header.font = Font(color="FFFFFF", bold=True)
         header.fill = PatternFill("solid", fgColor="102D46")
         header.alignment = Alignment(vertical="center")
-        width = max([len(key), *(len(str(v)) for v in frame[key])])
+        width = max([len(key), *(len(str(value)) for value in frame[key])])
         sheet.column_dimensions[col].width = min(75, max(15, width + 4))
         fmt = "General"
         if key.endswith("_aud"):
             fmt = AUD
-        elif key in {"ebitda_margin", "data_completeness", "weight", "fit", "missing_credit"}:
+        elif key in {"ebitda_margin", "recurring_revenue_share", "data_completeness",
+                     "weight", "fit", "missing_credit"}:
             fmt = "0.0%"
         elif key in {"points", "score"}:
             fmt = "0.00"
@@ -63,13 +65,13 @@ def excel_bytes(frame: pd.DataFrame, thesis: Criteria) -> bytes:
     book.remove(book.active)
     first = ["rank", "business_name", "score", "tier", "data_completeness", "industry",
              "suburb", "state", "revenue_aud", "ebitda_aud", "ebitda_margin"]
-    rest = [k for k in frame if k not in first and not k.startswith(("score_", "reason_"))]
+    rest = [key for key in frame if key not in first and not key.startswith(("score_", "reason_"))]
     _sheet(book, "Shortlist", frame[first + rest])
     weights = thesis.weights
     settings = pd.DataFrame([
-        {"thesis": thesis.name, "criterion": LABELS[r.field], "target": requirement(r),
-         "hard": r.hard, "raw_weight": r.weight, "weight": weights[r.field],
-         "missing_credit": thesis.missing_credit} for r in thesis.rules
+        {"thesis": thesis.name, "criterion": LABELS[rule.field], "target": requirement(rule),
+         "hard": rule.hard, "raw_weight": rule.weight, "weight": weights[rule.field],
+         "missing_credit": thesis.missing_credit} for rule in thesis.rules
     ])
     _sheet(book, "Criteria", settings)
     details = []

@@ -26,7 +26,9 @@ app = typer.Typer(no_args_is_help=True, help="Screen Australian acquisition targ
 console = Console()
 SAMPLE = Path("data/sample")
 PERTH = Path("criteria/example_perth_services.yaml")
-InputPath = Annotated[Path, typer.Option("--input", exists=True)]
+InputPaths = Annotated[list[Path] | None, typer.Option(
+    "--input", exists=True, help="CSV, XLSX or directory. Repeat to combine. Defaults to data/sample."
+)]
 MappingPath = Annotated[Path | None, typer.Option("--mapping", exists=True)]
 
 
@@ -39,13 +41,15 @@ def _errors() -> Iterator[None]:
         raise typer.Exit(1) from exc
 
 
-def _load(path: Path, mapping: Path | None) -> list[Target]:
-    return load_targets(path, read_mapping(mapping) if mapping else None)
+def _load(paths: list[Path] | None, mapping: Path | None) -> list[Target]:
+    headings = read_mapping(mapping) if mapping else None
+    return [row for path in paths or [SAMPLE] for row in load_targets(path, headings)]
 
 
-def _rank(path: Path, mapping: Path | None, criteria: Path) -> tuple[Criteria, pd.DataFrame]:
+def _rank(paths: list[Path] | None, mapping: Path | None,
+          criteria: Path) -> tuple[Criteria, pd.DataFrame]:
     thesis = load_criteria(criteria)
-    rows = _load(path, mapping)
+    rows = _load(paths, mapping)
     targets, _ = deduplicate(rows)
     frame = score_targets(targets, thesis)
     console.print(f"{len(rows)} records · {len(rows)-len(targets)} merged · {len(frame)} eligible")
@@ -57,12 +61,12 @@ def _money(value: float | None) -> str:
 
 
 @app.command()
-def screen(criteria: Path = PERTH, input_path: InputPath = SAMPLE,
+def screen(criteria: Path = PERTH, inputs: InputPaths = None,
            top: Annotated[int, typer.Option(min=1)] = 25,
            out: Path = Path("exports/shortlist.xlsx"), mapping: MappingPath = None) -> None:
     """Rank targets and export matching CSV and XLSX shortlists."""
     with _errors():
-        thesis, frame = _rank(input_path, mapping, criteria)
+        thesis, frame = _rank(inputs, mapping, criteria)
         frame = frame.head(top)
         write_shortlist(frame, thesis, out)
         table = Table(title=Text(thesis.name), header_style="bold cyan")
@@ -76,11 +80,11 @@ def screen(criteria: Path = PERTH, input_path: InputPath = SAMPLE,
 
 
 @app.command()
-def explain(target_id: str, criteria: Path = PERTH, input_path: InputPath = SAMPLE,
+def explain(target_id: str, criteria: Path = PERTH, inputs: InputPaths = None,
             mapping: MappingPath = None) -> None:
     """Explain a ranked ID using the same inputs and criteria as screen."""
     with _errors():
-        thesis, frame = _rank(input_path, mapping, criteria)
+        thesis, frame = _rank(inputs, mapping, criteria)
         match = frame[frame.id == target_id]
         if match.empty:
             raise ValueError(f"{target_id} was not found among eligible, deduplicated targets")
@@ -94,11 +98,11 @@ def explain(target_id: str, criteria: Path = PERTH, input_path: InputPath = SAMP
 
 
 @app.command()
-def dedupe(input_path: InputPath = SAMPLE, out: Path = Path("exports/unique.csv"),
+def dedupe(inputs: InputPaths = None, out: Path = Path("exports/unique.csv"),
            mapping: MappingPath = None) -> None:
     """Consolidate directory records and write a companion merge report."""
     with _errors():
-        targets, report = deduplicate(_load(input_path, mapping))
+        targets, report = deduplicate(_load(inputs, mapping))
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(csv_bytes(pd.DataFrame(map(asdict, targets))))
         audit = out.with_name(f"{out.stem}_merges.csv")

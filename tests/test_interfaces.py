@@ -1,6 +1,8 @@
 """Exercise the public interfaces against the same sample portfolio."""
 
+import json
 from io import BytesIO
+from unittest.mock import patch
 from pathlib import Path
 
 import pandas as pd
@@ -11,6 +13,7 @@ from typer.testing import CliRunner
 from sme_screener.cli import app
 from sme_screener.criteria import load_criteria
 from sme_screener.export import csv_bytes, excel_bytes
+from sme_screener.ingest.scrapers.bsale import parse_page
 from sme_screener.models import Target
 from sme_screener.scoring import score_targets
 
@@ -34,7 +37,7 @@ def test_screen_and_explain(tmp_path: Path) -> None:
     assert sheet.auto_filter.ref == sheet.dimensions
     assert sheet["A1"].font.bold and "A$" in sheet["I2"].number_format
     assert sheet["B2"].value == data.business_name[0]
-    assert book["Score breakdown"].max_row == 36
+    assert book["Score breakdown"].max_row == 1 + 5 * len(load_criteria(PERTH).rules)
     assert book["Criteria"]["A2"].value == "Perth & WA essential services"
     explanation = runner.invoke(app, ["explain", data.id[0]])
     assert explanation.exit_code == 0
@@ -64,13 +67,49 @@ def test_dashboard_run_and_filter() -> None:
     assert page.button(key="run").label == "Run screen"
     page.button(key="run").click().run()
     assert not page.exception
-    assert [m.value for m in page.metric] == ["325", "141", "25", "43"]
+    assert [m.value for m in page.metric] == ["325", "141", "25", "12"]
     assert len(page.dataframe[0].value) == 141
-    assert len(page.get("plotly_chart")) == 3
-    assert "Download Excel" in [d.label for d in page.get("download_button")]
-    page.slider(key="minimum").set_value(100).run()
+    assert "Thesis" in [expander.label for expander in page.expander]
+    charts = [json.loads(plot.proto.spec) for plot in page.get("plotly_chart")]
+    assert [chart["data"][-1]["type"] for chart in charts] == [
+        "bar", "scattergeo", "bar", "histogram"
+    ]
+    assert charts[1]["layout"]["geo"]["visible"] is False
+    page.selectbox(key="target_id").select("SYN-123").run()
     assert not page.exception
-    assert page.dataframe[0].value.Score.eq(100).all()
+    assert "91.78 / 100" in page.markdown[0].value
+    assert "Download Excel" in [d.label for d in page.get("download_button")]
+    page.slider(key="minimum").set_value(80).run()
+    assert not page.exception
+    assert len(page.dataframe[0].value) == 12
+    assert page.dataframe[0].value.Score.ge(80).all()
     page.multiselect(key="states").select("VIC").run()
     assert not page.exception
     assert "No matching targets" in page.info[0].value
+
+
+def test_scrape_then_screen_with_and_without_sample(tmp_path: Path) -> None:
+    fixture = Path("tests/fixtures/bsale_wa_sample.html").read_text(encoding="utf-8")
+    snapshot = tmp_path / "bsale_wa.csv"
+    with patch("sme_screener.cli.scrape_bsale", return_value=parse_page(fixture)):
+        result = runner.invoke(app, ["scrape", "bsale", "--out", str(snapshot)])
+    assert result.exit_code == 0, result.output
+
+    inputs = ["--input", str(snapshot)]
+    output = tmp_path / "shortlist.csv"
+    result = runner.invoke(app, ["screen", *inputs, "--out", str(output)])
+    assert result.exit_code == 0, result.output
+    listings = pd.read_csv(output)
+    assert len(listings) == 8
+    assert listings.score_ebitda_aud.eq(0.4).all()
+    assert listings.data_completeness.lt(1).all()
+
+    inputs.extend(["--input", "data/sample"])
+    result = runner.invoke(app, ["screen", *inputs, "--top", "200", "--out", str(output)])
+    assert result.exit_code == 0, result.output
+    combined = pd.read_csv(output)
+    assert len(combined) == 149
+    assert combined.source.eq("bsale").sum() == 8
+    result = runner.invoke(app, ["explain", listings.id[0], *inputs])
+    assert result.exit_code == 0, result.output
+    assert "unknown" in result.output
