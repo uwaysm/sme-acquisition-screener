@@ -1,16 +1,23 @@
-# WA is mandatory. Service sectors are proxies for repeat contracts.
+# WA is required. Prefer sites within commuting distance of Perth.
 name: Perth & WA essential services
 missing_credit: 0.4
 criteria:
   state: {in: [WA], hard: true}
+  location:
+    near: {lat: -31.9523, lon: 115.8613, radius_km: 50, label: Perth CBD}
+    weight: 10
   industry:
     in: [HVAC, Electrical, Plumbing, Commercial cleaning, Pest control, Fire safety, Managed IT]
-    weight: 30
-  revenue_aud: {min: 2000000, max: 15000000, weight: 15}
-  ebitda_aud: {min: 500000, max: 3000000, weight: 25}
-  ebitda_margin: {min: 0.12, weight: 10}
-  est_owner_age: {min: 55, weight: 10}
-  # Separate explicit transition cues from the age estimate.
+    weight: 20
+  # Seek a manageable first acquisition. Earnings matter more than sales.
+  revenue_aud: {min: 2000000, ideal: 7000000, max: 15000000, floor: 0.4, weight: 10}
+  ebitda_aud: {min: 500000, ideal: 1500000, max: 3000000, floor: 0.4, weight: 20}
+  ebitda_margin: {min: 0.12, ideal: 0.20, weight: 8}
+  # One-sided preferences retain full credit beyond the ideal.
+  years_operating: {min: 5, ideal: 15, weight: 5}
+  employees: {min: 8, ideal: 30, max: 80, floor: 0.5, weight: 5}
+  recurring_revenue_share: {min: 0.4, ideal: 0.8, weight: 12}
+  # Age is a weaker cue than explicit transition plans. Avoid counting it twice.
   succession_signals:
-    in: [retirement, no family successor, succession, health reasons, owner relocating, long tenure]
+    in: [retirement, no family successor, succession, health reasons, owner relocating, owner 60+, long tenure]
     weight: 10

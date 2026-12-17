@@ -1,9 +1,12 @@
-# Australia-wide healthcare operators with established teams.
+# Australia-wide healthcare operators. No location preference.
 name: National healthcare
 criteria:
   industry: {in: [Healthcare], hard: true}
-  employees: {min: 12, weight: 15}
-  years_operating: {min: 8, weight: 15}
-  revenue_aud: {min: 1500000, max: 12000000, weight: 20}
-  ebitda_aud: {min: 400000, max: 2500000, weight: 30}
-  ebitda_margin: {min: 0.16, weight: 20}
+  # Prefer established teams and a base of repeat work.
+  employees: {min: 12, ideal: 35, max: 90, weight: 15}
+  years_operating: {min: 8, ideal: 18, weight: 10}
+  recurring_revenue_share: {min: 0.2, ideal: 0.55, weight: 10}
+  # Give more credit to earnings near the intended acquisition size.
+  revenue_aud: {min: 1500000, ideal: 6000000, max: 12000000, weight: 15}
+  ebitda_aud: {min: 400000, ideal: 1200000, max: 2500000, floor: 0.5, weight: 30}
+  ebitda_margin: {min: 0.16, ideal: 0.24, weight: 20}

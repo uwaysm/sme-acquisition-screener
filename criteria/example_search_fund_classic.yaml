@@ -1,10 +1,15 @@
-# Established, profitable operators with potential for recurring work.
+# Require five years in business. Prefer a team that can support a new operator.
 name: Classic search fund
 missing_credit: 0.25
 criteria:
-  years_operating: {min: 5, hard: true}
-  industry: {in: [Accounting, Managed IT, Pest control, Fire safety, Healthcare], weight: 20}
-  ebitda_aud: {min: 1000000, max: 4000000, weight: 35}
-  ebitda_margin: {min: 0.15, weight: 20}
-  est_owner_age: {min: 55, weight: 10}
-  succession_signals: {in: [retirement, succession, no family successor], weight: 15}
+  years_operating: {min: 5, ideal: 15, hard: true, weight: 5}
+  employees: {min: 10, ideal: 40, max: 120, weight: 10}
+  industry: {in: [Accounting, Managed IT, Pest control, Fire safety, Healthcare], weight: 15}
+  # Prioritise predictable revenue and earnings inside the funding envelope.
+  recurring_revenue_share: {min: 0.4, ideal: 0.8, weight: 15}
+  ebitda_aud: {min: 1000000, ideal: 2000000, max: 4000000, floor: 0.5, weight: 25}
+  ebitda_margin: {min: 0.15, ideal: 0.25, weight: 15}
+  # Explicit transition plans outweigh age and tenure alone.
+  succession_signals:
+    in: [retirement, succession, no family successor, owner 60+, long tenure]
+    weight: 15

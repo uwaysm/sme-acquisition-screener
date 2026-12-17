@@ -33,3 +33,4 @@ class Target:
     seller: str | None = None
     price_text: str | None = None
     established: str | None = None
+    recurring_revenue_share: float | None = None
