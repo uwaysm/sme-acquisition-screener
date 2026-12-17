@@ -1,0 +1,9 @@
+# Australia-wide healthcare operators with established teams.
+name: National healthcare
+criteria:
+  industry: {in: [Healthcare], hard: true}
+  employees: {min: 12, weight: 15}
+  years_operating: {min: 8, weight: 15}
+  revenue_aud: {min: 1500000, max: 12000000, weight: 20}
+  ebitda_aud: {min: 400000, max: 2500000, weight: 30}
+  ebitda_margin: {min: 0.16, weight: 20}

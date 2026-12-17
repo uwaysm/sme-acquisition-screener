@@ -1,0 +1,89 @@
+"""Map vendor columns to a single schema before matching records."""
+
+import re
+from dataclasses import fields
+from pathlib import Path
+
+import pandas as pd
+import yaml
+
+from ..models import Target
+from ..normalise import (
+    clean_name, division, industry_label, parse_price, state_code, succession_signals,
+)
+
+COLUMNS = {f.name for f in fields(Target)}
+
+
+def read_mapping(path: Path) -> dict[str, str]:
+    """Read a YAML mapping from original heading to Target field."""
+    mapping = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(mapping, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) and v in COLUMNS for k, v in mapping.items()
+    ):
+        raise ValueError("Expected a mapping from input headings to Target fields")
+    return mapping
+
+
+def to_target(row: dict[str, str], source: str, row_number: int) -> Target:
+    """Coerce nonempty values, preserving unknowns instead of assuming zero."""
+    data = {k: v.strip() for k, v in row.items() if k in COLUMNS and v.strip()}
+    data.setdefault("source", source)
+    data.setdefault("id", f"{source}-{row_number}")
+    data["business_name"] = clean_name(data.get("business_name", ""))
+    if not data["business_name"]:
+        raise ValueError("Missing business_name")
+    if "state" in data:
+        data["state"] = state_code(data["state"])
+    if "postcode" in data:
+        data["postcode"] = data["postcode"].zfill(4)
+    if "abn" in data:
+        abn = data["abn"].upper()
+        data["abn"] = abn if abn.startswith("SYN-") else re.sub(r"[\s-]", "", abn)
+        if not re.fullmatch(r"(?:SYN-)?\d{11}", data["abn"]):
+            raise ValueError("ABN must have 11 digits or a synthetic SYN- identifier")
+    if "industry" in data:
+        data["industry"] = industry_label(data["industry"])
+        data.setdefault("anzsic_division", division(data["industry"]))
+    for key in ("employees", "est_owner_age", "years_operating"):
+        if key in data:
+            number = float(data[key].replace(",", ""))
+            if not number.is_integer() or number < 0:
+                raise ValueError(f"Invalid {key}")
+            data[key] = int(number)
+    for key in ("lat", "lon"):
+        if key in data:
+            data[key] = float(data[key])
+    for key in ("revenue_aud", "ebitda_aud", "asking_price_aud"):
+        if key in data:
+            data[key] = parse_price(data[key])
+    if "ebitda_margin" in data:
+        value = data["ebitda_margin"]
+        data["ebitda_margin"] = float(value.rstrip("%")) / (100 if value.endswith("%") else 1)
+    elif data.get("revenue_aud") and data.get("ebitda_aud") is not None:
+        data["ebitda_margin"] = data["ebitda_aud"] / data["revenue_aud"]
+    data.setdefault("succession_signals", succession_signals(
+        data.get("description", ""), data.get("est_owner_age")
+    ))
+    return Target(**data)
+
+
+def load_targets(path: Path, mapping: dict[str, str] | None = None) -> list[Target]:
+    """Read a file or all CSV/XLSX files in a directory, in stable order."""
+    paths = sorted(path.iterdir()) if path.is_dir() else [path]
+    targets = []
+    for file in paths:
+        if file.suffix.lower() not in {".csv", ".xlsx"} or file.name.startswith("~$"):
+            continue
+        reader = pd.read_csv if file.suffix.lower() == ".csv" else pd.read_excel
+        frame = reader(file, dtype=str, keep_default_na=False).rename(columns=mapping or {})
+        if not frame.columns.is_unique or "business_name" not in frame:
+            raise ValueError(f"{file}: check mapping for duplicate fields or missing business_name")
+        for index, row in enumerate(frame.to_dict("records"), start=2):
+            try:
+                targets.append(to_target(row, file.stem, index))
+            except ValueError as exc:
+                raise ValueError(f"{file}, row {index}: {exc}") from exc
+    if not targets:
+        raise ValueError(f"No CSV or XLSX records in {path}")
+    return targets

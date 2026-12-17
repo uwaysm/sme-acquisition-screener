@@ -1,0 +1,16 @@
+# WA is mandatory. Service sectors are proxies for repeat contracts.
+name: Perth & WA essential services
+missing_credit: 0.4
+criteria:
+  state: {in: [WA], hard: true}
+  industry:
+    in: [HVAC, Electrical, Plumbing, Commercial cleaning, Pest control, Fire safety, Managed IT]
+    weight: 30
+  revenue_aud: {min: 2000000, max: 15000000, weight: 15}
+  ebitda_aud: {min: 500000, max: 3000000, weight: 25}
+  ebitda_margin: {min: 0.12, weight: 10}
+  est_owner_age: {min: 55, weight: 10}
+  # Separate explicit transition cues from the age estimate.
+  succession_signals:
+    in: [retirement, no family successor, succession, health reasons, owner relocating, long tenure]
+    weight: 10
