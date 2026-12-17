@@ -13,7 +13,8 @@ def _wait_for_charts(page: Page) -> None:
     charts = page.get_by_test_id("stPlotlyChart")
     expect(charts).to_have_count(4, timeout=30_000)
     for index in (0, 2, 3):
-        charts.nth(index).locator(".barlayer path").first.wait_for()
+        # The first criterion can be an unweighted filter with a zero-width bar.
+        charts.nth(index).locator(".barlayer path:visible").first.wait_for()
     charts.nth(1).locator(".scattergeo path.point").first.wait_for()
     page.evaluate("document.fonts.ready")
 

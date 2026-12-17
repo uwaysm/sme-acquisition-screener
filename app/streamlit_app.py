@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from hashlib import sha256
+from html import escape
 from pathlib import Path
 
 import pandas as pd
@@ -22,6 +23,7 @@ THESES = {
     "Classic search fund": "search_fund_classic",
 }
 TEAL, NAVY = "#00786E", "#102D46"
+TIER_COLORS = {"A": TEAL, "B": "#4869BC", "C": "#BD650D"}
 
 
 @st.cache_data
@@ -81,53 +83,86 @@ def filters(frame: pd.DataFrame, targets: list[Target]) -> pd.DataFrame:
     return frame[frame.revenue_aud.between(low * 1e6, high * 1e6) & frame.score.ge(minimum)]
 
 
-def chart(figure: go.Figure, key: str, height: int = 265) -> None:
+def chart(figure: go.Figure, key: str, height: int, *, left: int = 5,
+          right: int = 24, bottom: int = 8) -> None:
     """Apply the common style and render a responsive Plotly chart."""
     figure.update_layout(
-        height=height, margin=dict(l=5, r=24, t=12, b=8), font=dict(color=NAVY),
+        height=height, margin=dict(l=left, r=right, t=12, b=bottom), font=dict(color=NAVY),
         paper_bgcolor="white", plot_bgcolor="white", showlegend=False,
     )
     st.plotly_chart(figure, theme=None, config={"displayModeBar": False}, key=key)
 
 
-def location_chart(frame: pd.DataFrame) -> None:
-    """Plot suburb totals over a schematic coastline without external tiles or TopoJSON."""
+def _australia_map() -> go.Figure:
+    """Draw a schematic coastline locally. Native land layers fetch CDN TopoJSON."""
     fig = go.Figure()
     mainland = [
-        (113, -22), (114, -22), (119, -20), (122, -18), (124, -14), (127, -14),
-        (129, -15), (131, -12), (136.8, -12), (136, -15), (140, -18), (142.5, -10.6),
-        (144, -14), (146, -17), (149, -20), (153, -25), (153.6, -29), (151, -34),
-        (150, -37.5), (146, -39), (144.5, -38), (141, -38), (138, -35), (138, -33),
-        (136, -35), (133, -32), (129, -31.5), (124, -33), (119, -35), (115, -34),
-        (115.5, -31), (113, -26), (114, -24), (113, -22),
+        (114.2, -21.8), (114.3, -22.5), (116.7, -20.6), (119, -20),
+        (121.5, -19.1), (122.2, -17.9), (122.9, -16.4), (123.6, -17.4),
+        (123.6, -16.1), (124.8, -15.2), (126, -13.8), (127.4, -14.1),
+        (128.2, -15.1), (129.7, -14.8), (130.6, -12.4), (132.4, -12.2),
+        (132, -11.3), (133.8, -11.9), (136.8, -12.1), (135.9, -14.5),
+        (137, -15.8), (139.9, -17.7), (141, -17.4), (141.6, -15),
+        (141.7, -12.8), (142.5, -10.6), (143.3, -12.7), (143.6, -14.5),
+        (145.2, -14.9), (145.9, -17.7), (146.4, -19), (148.6, -20.1),
+        (149.5, -22.3), (150.8, -23.1), (152.4, -24.8), (153.2, -25.9),
+        (153.1, -27.5), (153.6, -28.6), (152.9, -31.6), (151.2, -33.9),
+        (150.2, -36.2), (150, -37.5), (147.8, -38.1), (146.4, -39.1),
+        (144.9, -37.9), (143.5, -38.9), (140.9, -38), (139.5, -36),
+        (138.1, -35.6), (138.5, -34.8), (138, -34), (137.4, -35.2),
+        (137.8, -32.5), (135.9, -34.9), (134.2, -32.5), (132.2, -31.9),
+        (130, -31.6), (126.8, -32.3), (124.2, -33), (123.5, -33.9),
+        (121.8, -33.8), (118, -35.1), (115.1, -34.4), (115, -33.5),
+        (115.7, -33.3), (115.7, -31.9), (114.6, -28.8), (113.2, -26.1),
+        (114.2, -26.5), (113.5, -24.5), (114.2, -21.8),
     ]
-    tasmania = [(144.6, -40.7), (148.3, -41), (147, -43.6), (145, -42), (144.6, -40.7)]
+    tasmania = [
+        (144.6, -40.7), (146.4, -41.2), (148.2, -40.8), (148.3, -42.2),
+        (147.8, -43.2), (146.7, -43.6), (145.5, -42.9), (144.6, -40.7),
+    ]
     for coast in (mainland, tasmania):
         longitude, latitude = zip(*coast)
         fig.add_scattergeo(
             lon=longitude, lat=latitude, mode="lines", fill="toself", fillcolor="#E9F2F4",
             line=dict(color="#B6CED6", width=1), hoverinfo="skip",
         )
-    locations = frame.groupby(["suburb", "lon", "lat"]).size().reset_index(name="count")
-    fig.add_scattergeo(
-        lon=locations.lon, lat=locations.lat, mode="markers", text=locations.suburb,
-        customdata=locations["count"],
-        marker=dict(color=TEAL, size=5 + locations["count"] ** .5 * 3, opacity=.72),
-        hovertemplate="%{text} · %{customdata} targets<extra></extra>",
-    )
-    # Native background layers would require downloading TopoJSON.
     fig.update_geos(visible=False, projection_type="mercator",
                     lonaxis_range=[109, 157], lataxis_range=[-45, -9])
-    chart(fig, "locations", 230)
+    return fig
 
 
-def distribution_charts(frame: pd.DataFrame) -> None:
+def location_chart(frame: pd.DataFrame, selected: str) -> None:
+    """Draw smaller businesses over larger ones and outline the selection on top."""
+    fig = _australia_map()
+    locations = frame.dropna(subset=["lon", "lat"]).sort_values("ebitda_aud", ascending=False)
+    for highlight in (False, True):
+        targets = locations[locations.id.eq(selected) == highlight]
+        if targets.empty:
+            continue
+        earnings = targets.ebitda_aud.fillna(0).clip(lower=0) / 1e6
+        fig.add_scattergeo(
+            lon=targets.lon, lat=targets.lat, mode="markers", text=targets.business_name,
+            customdata=targets[["score", "tier", "suburb"]],
+            marker=dict(
+                color=targets.tier.map(TIER_COLORS), size=5 + 5 * earnings ** .5,
+                opacity=1 if highlight else .7,
+                line=dict(color=NAVY if highlight else "white", width=2.5 if highlight else .5),
+            ),
+            hovertemplate=("<b>%{text}</b><br>%{customdata[2]} · Tier %{customdata[1]}"
+                           "<br>Score %{customdata[0]:.2f} / 100<extra></extra>"),
+        )
+    chart(fig, "locations", 230, right=5)
+
+
+def distribution_charts(frame: pd.DataFrame, selected: str) -> None:
     """Summarise locations, industry concentration and score distribution."""
     locations, industries, scores = st.columns([1, 1.2, 1])
     with locations.container(border=True):
         st.subheader("Australia")
-        st.caption("Targets by suburb · schematic coast")
-        location_chart(frame)
+        tiers = "　".join(f'<span style="color:{color}">●</span> {tier}'
+                         for tier, color in TIER_COLORS.items())
+        st.html(f'<div style="font-size:14px">Tier {tiers}　 ·　 Size by EBITDA</div>')
+        location_chart(frame, selected)
     with industries.container(border=True):
         st.subheader("Industry mix")
         st.caption("Six most common industries by target count")
@@ -138,7 +173,8 @@ def distribution_charts(frame: pd.DataFrame) -> None:
             hovertemplate="%{y} · %{x} targets<extra></extra>",
         ))
         bars.update_xaxes(visible=False)
-        chart(bars, "industries_chart", 230)
+        bars.update_yaxes(automargin=True)
+        chart(bars, "industries_chart", 230, left=130, right=32)
     with scores.container(border=True):
         st.subheader("Score distribution")
         st.caption("Targets per five-point interval")
@@ -146,12 +182,53 @@ def distribution_charts(frame: pd.DataFrame) -> None:
             x=frame.score, marker_color=TEAL, xbins=dict(start=0, end=105, size=5)
         ))
         histogram.update_layout(bargap=.12)
-        histogram.update_xaxes(range=[0, 105])
-        histogram.update_yaxes(gridcolor="#EDF2F5")
-        chart(histogram, "scores", 230)
+        histogram.update_xaxes(range=[0, 105], title="Score", automargin=True)
+        histogram.update_yaxes(title="Targets", automargin=True, gridcolor="#EDF2F5")
+        chart(histogram, "scores", 230, left=55, bottom=48)
 
 
-def detail(frame: pd.DataFrame, thesis: Criteria) -> None:
+def _contributions(parts: pd.DataFrame) -> None:
+    """Compare earned and available points in the same order as the reasons."""
+    maxima = parts.weight * 100
+    labels = [
+        f"{points:.1f} / {round(maximum, 1):g}" if maximum else "Unweighted"
+        for points, maximum in zip(parts.points, maxima)
+    ]
+    fig = go.Figure()
+    fig.add_bar(x=maxima, y=parts.criterion, orientation="h", marker_color="#E1EEEF",
+                hoverinfo="skip")
+    fig.add_bar(
+        x=parts.points, y=parts.criterion, orientation="h", marker_color=TEAL,
+        text=labels, textposition="outside", cliponaxis=False,
+        hovertemplate="%{y} · %{text}<extra></extra>",
+    )
+    fig.update_layout(barmode="overlay", bargap=.32)
+    fig.update_yaxes(autorange="reversed", automargin=True, categoryorder="array",
+                     categoryarray=parts.criterion)
+    fig.update_xaxes(title="Weighted points", gridcolor="#EDF2F5", automargin=True,
+                     range=[0, maxima.max()])
+    chart(fig, "contributions", max(230, len(parts) * 26 + 64),
+          left=145, right=88, bottom=50)
+
+
+def _reasons(parts: pd.DataFrame) -> None:
+    """Mark fit independently of weight, including unweighted requirements."""
+    items = []
+    for part in parts.itertuples():
+        if part.fit >= .85:
+            symbol, color = "✓", TEAL
+        elif part.fit >= .5:
+            symbol, color = "△", "#A46100"
+        else:
+            symbol, color = "✕", "#B43B3B"
+        items.append(
+            f'<li><span style="color:{color}" title="Fit {part.fit:.1%}">{symbol}</span>'
+            f'{escape(part.reason)}</li>'
+        )
+    st.html('<ul class="fit-reasons">' + "".join(items) + "</ul>")
+
+
+def detail(frame: pd.DataFrame, thesis: Criteria) -> str:
     """Show the selected business and its weighted contributions."""
     st.subheader("Target detail")
     labels = {row.id: f"{row.business_name}  ·  {row.suburb}, {row.state}  ·  {row.id}"
@@ -165,17 +242,11 @@ def detail(frame: pd.DataFrame, thesis: Criteria) -> None:
     left, right = st.columns([1, 1.25], gap="large")
     with left:
         st.markdown("**Score breakdown**")
-        weighted = parts[parts.weight > 0].iloc[::-1]
-        fig = go.Figure(go.Bar(
-            x=weighted.points, y=weighted.criterion, orientation="h", marker_color=TEAL,
-            texttemplate="%{x:.1f}", textposition="outside", cliponaxis=False,
-            hovertemplate="%{y} · %{x:.2f} points<extra></extra>",
-        ))
-        fig.update_xaxes(title="Weighted points", gridcolor="#EDF2F5", rangemode="tozero")
-        chart(fig, "contributions", max(230, len(weighted) * 36))
+        _contributions(parts)
     with right:
         st.markdown("**Reasons**")
-        st.caption("  \n".join(parts.reason))
+        _reasons(parts)
+    return selected
 
 
 @st.cache_data(max_entries=4)
@@ -223,6 +294,10 @@ def _header() -> None:
         .sample {color:#11685f;background:#e8f7f3;padding:.55rem 1rem;
                  border-radius:6px;font-size:.9rem;border-left:3px solid #008579;}
         .eyebrow {color:#00786E;font-weight:700;font-size:.76rem;letter-spacing:.16em;}
+        ul.fit-reasons {margin:0;padding:0;list-style:none;}
+        .fit-reasons li {display:flex;gap:8px;color:#102D46;font-size:14px;
+                         line-height:19px;margin:0;padding:4px 0;overflow-wrap:anywhere;}
+        .fit-reasons span {flex:0 0 14px;font-weight:700;text-align:center;}
     </style>""")
     st.html('<div class="eyebrow">AUSTRALIA　 /　 DEAL SOURCING</div>')
     heading, action = st.columns([5, 1], vertical_alignment="center")
@@ -257,8 +332,8 @@ def main() -> None:
         return
     shortlist(visible, thesis)
     with st.container(border=True, key="detail"):
-        detail(visible, thesis)
-    distribution_charts(visible)
+        selected = detail(visible, thesis)
+    distribution_charts(visible, selected)
 
 
 if __name__ == "__main__":

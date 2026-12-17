@@ -6,6 +6,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 import pandas as pd
+from bs4 import BeautifulSoup
 from openpyxl import load_workbook
 from streamlit.testing.v1 import AppTest
 from typer.testing import CliRunner
@@ -86,6 +87,39 @@ def test_dashboard_run_and_filter() -> None:
     page.multiselect(key="states").select("VIC").run()
     assert not page.exception
     assert "No matching targets" in page.info[0].value
+
+
+def test_dashboard_chart_labels_and_selection() -> None:
+    page = AppTest.from_file(Path("app/streamlit_app.py").resolve(), default_timeout=10).run()
+    page.selectbox(key="target_id").select("SYN-123").run()
+    assert not page.exception
+    contributions, locations, industries, scores = [
+        json.loads(plot.proto.spec) for plot in page.get("plotly_chart")
+    ]
+    for chart in (contributions, industries, scores):
+        assert chart["layout"]["yaxis"]["automargin"]
+    assert scores["layout"]["xaxis"]["automargin"]
+    assert scores["layout"]["xaxis"]["title"]["text"] == "Score"
+    assert scores["layout"]["yaxis"]["title"]["text"] == "Targets"
+
+    bars = contributions["data"][-1]
+    assert contributions["layout"]["yaxis"]["autorange"] == "reversed"
+    assert bars["y"][:5] == ["State", "Location", "Industry", "Revenue", "EBITDA"]
+    assert bars["text"][4] == "16.2 / 20"
+    html = "".join(element.proto.body for element in page.get("html"))
+    reasons = BeautifulSoup(html, "html.parser").select(".fit-reasons li")
+    assert len(reasons) == len(bars["y"])
+    for reason, label in zip(reasons, bars["y"]):
+        assert reason.get_text()[1:].startswith(label)
+    assert reasons[0].span.text == "✓"
+    assert reasons[4].span.text == "△"
+
+    others, selected = locations["data"][-2:]
+    assert len(others["text"]) == len(page.dataframe[0].value) - 1
+    assert len(set(others["marker"]["color"])) == 3
+    assert selected["marker"]["line"]["width"] > others["marker"]["line"]["width"]
+    assert selected["text"] == [page.dataframe[0].value.iloc[1].Business]
+    assert selected["customdata"] == [[91.78, "A", "Malaga"]]
 
 
 def test_scrape_then_screen_with_and_without_sample(tmp_path: Path) -> None:
