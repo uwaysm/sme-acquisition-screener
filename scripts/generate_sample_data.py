@@ -50,15 +50,27 @@ SECTORS = {
 }
 
 
+def _recurring_share(sector: str, rng: random.Random) -> float:
+    """Simulate more contract revenue for ongoing service providers."""
+    if sector in {"Managed IT", "Commercial cleaning", "Pest control", "Fire safety"}:
+        bounds = (0.55, 0.95)
+    elif sector in {"HVAC", "Electrical", "Plumbing", "Accounting", "Childcare"}:
+        bounds = (0.35, 0.85)
+    else:
+        bounds = (0.05, 0.60)
+    return round(rng.uniform(*bounds), 3)
+
+
 def generate() -> list[Target]:
     """Create 300 distinct companies and 25 overlapping directory records."""
     rng = random.Random(2026)
+    shares = random.Random("recurring-2026")  # Preserve existing company IDs and facts.
     prefixes = "Avo Bex Ciro Doro Evi Feno Gavi Hexi Ixo Jovi Kivo Lumo Mavi Noro Orvi Pax Quo Rilo Sovi Tovi"
     suffixes = "bryn cove dael fern glen hale ix jora kest lune mere nex orra pike quay"
-    brands = [a + b for a in prefixes.split() for b in suffixes.split()]
+    brands = [prefix + suffix for prefix in prefixes.split() for suffix in suffixes.split()]
     rng.shuffle(brands)
     rows = []
-    for i, brand in enumerate(brands, 1):
+    for index, brand in enumerate(brands, 1):
         suburb, state, postcode, lat, lon = rng.choice(LOCATIONS)
         sector = rng.choice(list(SECTORS))
         service, low, high, per_head = SECTORS[sector]
@@ -68,21 +80,25 @@ def generate() -> list[Target]:
         tenure = rng.randint(3, min(40, age - 22))
         note = rng.choice(["", "", "Planning retirement.", "No family successor.",
                            "Succession discussions underway."]) if age >= 55 else ""
+        if tenure >= 20:
+            note = f"Founder still active after {tenure} years. {note}".strip()
+        title = " ".join(word if word.isupper() else word.title() for word in sector.split())
         rows.append(Target(
-            id=f"SYN-{i:03}", business_name=f"{brand} {sector} Pty Ltd",
-            abn=f"SYN-{i:011}", source="directory_a" if i <= 200 else "directory_b",
+            id=f"SYN-{index:03}", business_name=f"{brand} {title} Pty Ltd",
+            abn=f"SYN-{index:011}", source="directory_a" if index <= 200 else "directory_b",
             industry=sector, anzsic_division=division(sector), sub_industry=service,
             suburb=suburb, state=state, postcode=postcode, lat=lat, lon=lon,
             revenue_aud=revenue, ebitda_aud=round(revenue * margin), ebitda_margin=margin,
             employees=max(2, round(revenue / (per_head * 1000) * rng.uniform(.8, 1.2))),
+            recurring_revenue_share=_recurring_share(sector, shares),
             years_operating=tenure, est_owner_age=age,
             succession_signals=succession_signals(note, age) or "none",
             description=f"{service} in {suburb}. {note}".strip(),
         ))
-    for i, row in enumerate(rng.sample(rows[:200], 25)):
-        rows.append(replace(row, id=f"ALT-{i:03}", source="directory_b",
-                            business_name=row.business_name.removesuffix(" Pty Ltd").upper(),
-                            abn=row.abn if i % 2 else None, est_owner_age=None, description=None))
+    for index, row in enumerate(rng.sample(rows[:200], 25)):
+        rows.append(replace(row, id=f"ALT-{index:03}", source="directory_b",
+                            business_name=row.business_name.removesuffix(" Pty Ltd"),
+                            abn=row.abn if index % 2 else None, est_owner_age=None, description=None))
     return rows
 
 

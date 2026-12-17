@@ -55,6 +55,7 @@ def industry_label(value: str) -> str:
 
 
 def division(industry: str) -> str | None:
+    """Return the indicative ANZSIC division for a canonical industry."""
     return INDUSTRIES.get(industry, (None, ""))[0]
 
 
@@ -72,6 +73,7 @@ def parse_price(value: str) -> float | None:
         return None
 
     def amount(number: str, unit: str | None) -> float:
+        """Expand a price suffix to whole dollars."""
         scale = {"k": 1e3, "t": 1e3, "m": 1e6}.get((unit or "").lower()[:1], 1)
         return float(number.replace(",", "")) * scale
 
@@ -96,6 +98,8 @@ def succession_signals(text: str, age: int | None = None) -> str | None:
         "no family successor": r"no family successor",
     }
     flags = [label for label, pattern in patterns.items() if re.search(pattern, text, re.I)]
-    if age and age > 60:
+    if age == 60:
+        flags.append("owner 60+")
+    elif age and age > 60:
         flags.append("owner over 60")
     return " | ".join(flags) or None

@@ -117,3 +117,14 @@ def test_complementary_financials(tmp_path: Path) -> None:
     rows, _ = deduplicate(load_targets(tmp_path))
     assert rows[0].ebitda_margin == 0.25
     assert rows[0].employees == 18
+
+
+def test_recurring_share_and_age_threshold() -> None:
+    from sme_screener.ingest.files import to_target
+
+    raw = {"business_name": "Example", "recurring_revenue_share": "72%", "est_owner_age": "60"}
+    row = to_target(raw, "vendor", 2)
+    assert row.recurring_revenue_share == .72
+    assert row.succession_signals == "owner 60+"
+    with pytest.raises(ValueError, match="recurring_revenue_share"):
+        to_target({**raw, "recurring_revenue_share": "101%"}, "vendor", 2)
