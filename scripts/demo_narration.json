@@ -1,0 +1,56 @@
+[
+  {
+    "id": "intro",
+    "action": "title",
+    "narration": "With three hundred Australian businesses to choose from, which owners would you call first? Let's narrow the search.",
+    "caption": ""
+  },
+  {
+    "id": "thesis",
+    "action": "open_thesis",
+    "narration": "Our buyer wants an essential services business near Perth. Western Australia is a must. Being within fifty kilometres of Perth earns extra points.",
+    "caption": "WA is required. Businesses near Perth earn extra points."
+  },
+  {
+    "id": "weights",
+    "action": "increase_succession",
+    "narration": "Our buyer prefers an owner who plans to retire. As we give succession more weight, the list changes order, and the top tier shrinks from twelve businesses to nine.",
+    "caption": "More weight on succession cuts Tier A from 12 to 9"
+  },
+  {
+    "id": "shortlist",
+    "action": "run_screen",
+    "narration": "Let's run the screen. After merging duplicate listings and applying our filters, we have one hundred and forty one businesses, ranked by how closely they match.",
+    "caption": "325 listings become 141 ranked businesses"
+  },
+  {
+    "id": "detail",
+    "action": "select_target",
+    "narration": "Why does this pest control business come second? Let's open its scorecard. Each bar shows how many points it earned.",
+    "caption": "What put Quoorra Pest Control in second place?"
+  },
+  {
+    "id": "reasons",
+    "action": "show_reasons",
+    "narration": "Over ninety per cent of revenue is recurring, and the owner plans to retire. One question for that first call is how many customers renew each year.",
+    "caption": "Ask the owner how many customers renew each year"
+  },
+  {
+    "id": "charts",
+    "action": "show_charts",
+    "narration": "Across the shortlist, we can see where businesses cluster, which industries dominate, and how few score above ninety.",
+    "caption": "Compare locations, industries and scores"
+  },
+  {
+    "id": "export",
+    "action": "download_excel",
+    "narration": "Let's share the results. One click downloads the shortlist to Excel, where a partner can review the criteria and check each score.",
+    "caption": "The workbook includes the shortlist, criteria and scores"
+  },
+  {
+    "id": "outro",
+    "action": "credits",
+    "narration": "Explore the project on GitHub. All the businesses in this demonstration are fictional.",
+    "caption": ""
+  }
+]

@@ -1,6 +1,8 @@
 # SME Acquisition Screener
 
-<!-- DEMO VIDEO GOES HERE -->
+[![Preview of the ranked shortlist, target scorecard and charts](docs/media/demo-preview.gif)](docs/media/demo.mp4)
+
+[▶ Watch the full demo with narration and captions (MP4, 1 min 21 sec)](docs/media/demo.mp4)
 
 *Find small Australian businesses worth buying, rank them against an investment thesis, and see exactly why each one made the list.*
 
@@ -92,6 +94,25 @@ To regenerate the screenshots, start the dashboard, then in a second terminal (P
 ```bash
 python scripts/capture_screenshots.py --url http://localhost:8501   # saves docs/img/dashboard.png and breakdown.png
 ```
+
+### Record the narrated demo
+
+From the repository root, activate the project's `.venv`. For a fresh environment, install the browser dependencies once.
+
+```bash
+python -m pip install -r scripts/requirements-demo.txt
+python -m playwright install chromium
+```
+
+The recorder uses FFmpeg with libass and libx264, FFprobe, DejaVu Sans and Piper. It looks for Piper in `../_staging/tts/bin/piper` or on your PATH. Keep the voice model and its matching `.onnx.json` file together in `../_staging/voices/`, or pass a local `.onnx` path with `--voice`.
+
+```bash
+python scripts/record_demo.py
+```
+
+The default voice is `en_GB-cori-high`. To change it, append `--voice en_GB-alba-medium` or `--voice en_GB-jenny_dioco-medium`. The script starts and stops its own local Streamlit server and needs permission to open a loopback port and launch Chromium. Once the dependencies are installed, it works offline.
+
+Edit [the scenes and narration](scripts/demo_narration.json) to change the walkthrough. Each run measures the speech, writes the timeline to `exports/demo_work/timeline.json` and saves the video and silent preview as `docs/media/demo.mp4` and `docs/media/demo-preview.gif`. The recorder extracts six frames from the finished video into `exports/demo_work/stills/` so you can check the opening frame, changed rankings, scorecard, charts, Excel preview and credits.
 
 ### Directory imports
 
