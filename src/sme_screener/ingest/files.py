@@ -3,6 +3,7 @@
 import re
 from dataclasses import fields
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import yaml
@@ -27,7 +28,13 @@ def read_mapping(path: Path) -> dict[str, str]:
 
 def to_target(row: dict[str, str], source: str, row_number: int) -> Target:
     """Coerce nonempty values, preserving unknowns instead of assuming zero."""
-    data = {k: v.strip() for k, v in row.items() if k in COLUMNS and v.strip()}
+    missing = {"", "n/a", "unknown", "not disclosed", "nan", "null"}
+    data: dict[str, Any] = {}
+    for key, raw in row.items():
+        if key in COLUMNS and raw.strip().casefold() not in missing:
+            # Reverse the spreadsheet formula guard on a previously exported text field.
+            text = raw.strip()
+            data[key] = text[1:] if text.startswith(("'=", "'+", "'-", "'@")) else text
     data.setdefault("source", source)
     data.setdefault("id", f"{source}-{row_number}")
     data["business_name"] = clean_name(data.get("business_name", ""))

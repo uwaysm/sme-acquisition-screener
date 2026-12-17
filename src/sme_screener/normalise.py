@@ -65,7 +65,9 @@ def parse_price(value: str) -> float | None:
     """Use the midpoint of explicit ranges. Exclude unspecified stock adjustments."""
     if re.search(r"p\.?o\.?a|on application|not disclosed", value, re.I):
         return None
-    match = _AMOUNT.search(value)
+    # Ignore reference numbers and years that precede an advertised dollar value.
+    start = value.find("$")
+    match = _AMOUNT.search(value, max(0, start))
     if not match:
         return None
 
@@ -78,7 +80,8 @@ def parse_price(value: str) -> float | None:
     if separator and (upper := _AMOUNT.match(tail, separator.end())):
         unit = match[2] or (upper[2] if "," not in match[1] and float(match[1]) < 1000 else None)
         return (amount(match[1], unit) + amount(upper[1], upper[2])) / 2
-    sign = -1 if value.strip().startswith(("-", "(", "$-")) else 1
+    prefix = value[:match.start()].strip()
+    sign = -1 if prefix.endswith(("-", "(", "-A", "(A")) else 1
     return sign * amount(*match.groups())
 
 

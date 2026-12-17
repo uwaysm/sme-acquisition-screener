@@ -102,3 +102,18 @@ def test_synthetic_portfolio() -> None:
     assert {r.method for r in report} == {"ABN", "name + locality"}
     assert all(t.abn.startswith("SYN-") and t.anzsic_division for t in unique)
     assert len({t.state for t in unique}) == 8
+
+
+def test_price_with_reference_and_negative() -> None:
+    assert parse_price("Ref 5342, now $1.2m") == 1200000
+    assert parse_price("(A$32,000)") == -32000
+
+
+def test_complementary_financials(tmp_path: Path) -> None:
+    (tmp_path / "partial.csv").write_text(
+        "business_name,postcode,revenue_aud,ebitda_aud,employees\n"
+        "Axo,6106,2000000,,N/A\nAxo Pty Ltd,6106,,500000,18\n"
+    )
+    rows, _ = deduplicate(load_targets(tmp_path))
+    assert rows[0].ebitda_margin == 0.25
+    assert rows[0].employees == 18

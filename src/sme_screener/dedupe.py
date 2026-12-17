@@ -30,6 +30,8 @@ def _combine(rows: list[Target]) -> Target:
             values.discard("none")
         if values:
             data[field] = " | ".join(sorted(values))
+    if "ebitda_margin" not in data and data.get("revenue_aud") and "ebitda_aud" in data:
+        data["ebitda_margin"] = data["ebitda_aud"] / data["revenue_aud"]
     return Target(**data)
 
 

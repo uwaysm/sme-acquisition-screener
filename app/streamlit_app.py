@@ -148,12 +148,18 @@ def shortlist(frame: pd.DataFrame, thesis: Criteria) -> None:
                   "revenue_aud", "ebitda_aud", "ebitda_margin"]].copy()
     view.columns = ["Rank", "Business", "Score", "Tier", "Suburb", "Industry",
                     "Revenue", "EBITDA", "Margin"]
-    for key in ("Revenue", "EBITDA"):
-        view[key] = view[key].map(lambda value: f"A${value/1e6:.2f}m")
-    view["Margin"] = view.Margin.map(lambda value: f"{value:.1%}")
-    st.dataframe(view, hide_index=True, height=min(360, 40 + 35 * len(view)), key="shortlist",
-                 column_config={"Score": st.column_config.ProgressColumn(
-                     "Score", min_value=0, max_value=100, format="%.1f", width="small")})
+    view[["Revenue", "EBITDA"]] /= 1e6
+    view["Margin"] *= 100
+    config = {
+        "Revenue": st.column_config.NumberColumn(format="A$%.2fm"),
+        "EBITDA": st.column_config.NumberColumn(format="A$%.2fm"),
+        "Margin": st.column_config.NumberColumn(format="%.1f%%"),
+        "Score": st.column_config.ProgressColumn(
+            "Score", min_value=0, max_value=100, format="%.1f", width="small"
+        ),
+    }
+    st.dataframe(view, hide_index=True, height=min(360, 40 + 35 * len(view)),
+                 key="shortlist", column_config=config)
 
 
 def main() -> None:

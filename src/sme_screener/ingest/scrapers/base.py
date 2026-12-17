@@ -64,7 +64,7 @@ class PoliteScraper:
         if self.cache:
             self.cache.mkdir(parents=True, exist_ok=True)
             path = self.cache / (sha256(url.encode()).hexdigest() + ".html")
-            if path and path.exists():
+            if path.exists():
                 return path.read_text(encoding="utf-8")
         response = self._request(url)
         response.raise_for_status()

@@ -86,3 +86,17 @@ def test_pagination_stops_on_repeated_results() -> None:
     assert len(scrape("wa", client)) == 8
     assert client.fetch.call_count == 2
     client.fetch.assert_called_with(URL + "/page-2")
+
+
+def test_snapshot_round_trip(tmp_path: Path) -> None:
+    from dataclasses import asdict
+
+    import pandas as pd
+
+    from sme_screener.export import csv_bytes
+    from sme_screener.ingest.files import load_targets
+
+    rows = parse_page(HTML)
+    path = tmp_path / "snapshot.csv"
+    path.write_bytes(csv_bytes(pd.DataFrame(map(asdict, rows))))
+    assert load_targets(path) == rows
