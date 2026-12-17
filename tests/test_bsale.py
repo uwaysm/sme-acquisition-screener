@@ -100,3 +100,53 @@ def test_snapshot_round_trip(tmp_path: Path) -> None:
     path = tmp_path / "snapshot.csv"
     path.write_bytes(csv_bytes(pd.DataFrame(map(asdict, rows))))
     assert load_targets(path) == rows
+
+
+def redirect(location: str) -> requests.Response:
+    """Create a redirect without allowing requests to follow it."""
+    result = response("", 301)
+    result.headers["Location"] = location
+    return result
+
+
+@pytest.mark.parametrize("robots", [
+    [redirect("/robots.php"), response("User-agent: *\nAllow: /businesses-for-sale/")],
+    [response("", 404)],
+    [redirect("/one"), redirect("/two"), redirect("/robots.php"), response("", 404)],
+])
+def test_robots_redirect_and_missing(robots: list[requests.Response]) -> None:
+    with patch("time.sleep"), patch("requests.get", side_effect=[*robots, response(HTML)]) as get:
+        assert PoliteScraper().fetch(URL) == HTML
+    if len(robots) > 1:
+        assert get.call_args_list[-2].args == ("https://bsale.com.au/robots.php",)
+    assert get.call_args.args == (URL,)
+
+
+@pytest.mark.parametrize("robots", [
+    [redirect("https://bsale.com.au.example.org/robots.php")],
+    [redirect("http://bsale.com.au/robots.php")],
+    [redirect("/loop")] * 4,
+    [redirect("/robots.php"), response("User-agent: *\nDisallow: /")],
+])
+def test_robots_redirect_refusal(robots: list[requests.Response]) -> None:
+    with patch("time.sleep"), patch("requests.get", side_effect=robots) as get:
+        with pytest.raises(PermissionError):
+            PoliteScraper().fetch(URL)
+    assert get.call_count == len(robots)
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+def test_page_redirect_rechecks_robots(allowed: bool) -> None:
+    target = "https://www.bsale.com.au/businesses-for-sale/wa/"
+    policy = "Allow: /" if allowed else "Disallow: /businesses-for-sale/wa/"
+    replies = [response("", 404), redirect(target), response("User-agent: *\n" + policy),
+               response(HTML)]
+    with patch("time.sleep"), patch("requests.get", side_effect=replies) as get:
+        if allowed:
+            assert PoliteScraper().fetch(URL) == HTML
+            assert get.call_args.args == (target,)
+        else:
+            with pytest.raises(PermissionError):
+                PoliteScraper().fetch(URL)
+            assert get.call_count == 3
+    assert get.call_args_list[2].args == ("https://www.bsale.com.au/robots.txt",)

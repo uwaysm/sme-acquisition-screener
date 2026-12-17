@@ -13,17 +13,59 @@ from ..normalise import (
     clean_name, division, industry_label, parse_price, state_code, succession_signals,
 )
 
-COLUMNS = {f.name for f in fields(Target)}
+COLUMNS = {field.name for field in fields(Target)}
 
 
 def read_mapping(path: Path) -> dict[str, str]:
     """Read a YAML mapping from original heading to Target field."""
     mapping = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(mapping, dict) or not all(
-        isinstance(k, str) and isinstance(v, str) and v in COLUMNS for k, v in mapping.items()
+        isinstance(key, str) and isinstance(value, str) and value in COLUMNS
+        for key, value in mapping.items()
     ):
         raise ValueError("Expected a mapping from input headings to Target fields")
     return mapping
+
+
+def _normalise_directory_fields(data: dict[str, Any]) -> None:
+    if "state" in data:
+        data["state"] = state_code(data["state"])
+    if "postcode" in data:
+        data["postcode"] = data["postcode"].zfill(4)
+    if "abn" in data:
+        abn = data["abn"].upper()
+        data["abn"] = abn if abn.startswith("SYN-") else re.sub(r"[\s-]", "", abn)
+        if not re.fullmatch(r"(?:SYN-)?\d{11}", data["abn"]):
+            raise ValueError("ABN must have 11 digits or a synthetic SYN- identifier")
+    if "industry" in data:
+        data["industry"] = industry_label(data["industry"])
+        data.setdefault("anzsic_division", division(data["industry"]))
+
+
+def _parse_numbers(data: dict[str, Any]) -> None:
+    for key in ("employees", "est_owner_age", "years_operating"):
+        if key in data:
+            number = float(data[key].replace(",", ""))
+            if not number.is_integer() or number < 0:
+                raise ValueError(f"Invalid {key}")
+            data[key] = int(number)
+    for key, limit in (("lat", 90), ("lon", 180)):
+        if key in data:
+            data[key] = float(data[key])
+            if not -limit <= data[key] <= limit:
+                raise ValueError(f"Invalid {key}")
+    for key in ("revenue_aud", "ebitda_aud", "asking_price_aud"):
+        if key in data:
+            data[key] = parse_price(data[key])
+    for key in ("ebitda_margin", "recurring_revenue_share"):
+        if key in data:
+            value = data[key]
+            data[key] = float(value.rstrip("%")) / (100 if value.endswith("%") else 1)
+    if not 0 <= data.get("recurring_revenue_share", 0) <= 1:
+        raise ValueError("recurring_revenue_share must be a fraction or percentage")
+    if ("ebitda_margin" not in data and data.get("revenue_aud")
+            and data.get("ebitda_aud") is not None):
+        data["ebitda_margin"] = data["ebitda_aud"] / data["revenue_aud"]
 
 
 def to_target(row: dict[str, str], source: str, row_number: int) -> Target:
@@ -40,35 +82,8 @@ def to_target(row: dict[str, str], source: str, row_number: int) -> Target:
     data["business_name"] = clean_name(data.get("business_name", ""))
     if not data["business_name"]:
         raise ValueError("Missing business_name")
-    if "state" in data:
-        data["state"] = state_code(data["state"])
-    if "postcode" in data:
-        data["postcode"] = data["postcode"].zfill(4)
-    if "abn" in data:
-        abn = data["abn"].upper()
-        data["abn"] = abn if abn.startswith("SYN-") else re.sub(r"[\s-]", "", abn)
-        if not re.fullmatch(r"(?:SYN-)?\d{11}", data["abn"]):
-            raise ValueError("ABN must have 11 digits or a synthetic SYN- identifier")
-    if "industry" in data:
-        data["industry"] = industry_label(data["industry"])
-        data.setdefault("anzsic_division", division(data["industry"]))
-    for key in ("employees", "est_owner_age", "years_operating"):
-        if key in data:
-            number = float(data[key].replace(",", ""))
-            if not number.is_integer() or number < 0:
-                raise ValueError(f"Invalid {key}")
-            data[key] = int(number)
-    for key in ("lat", "lon"):
-        if key in data:
-            data[key] = float(data[key])
-    for key in ("revenue_aud", "ebitda_aud", "asking_price_aud"):
-        if key in data:
-            data[key] = parse_price(data[key])
-    if "ebitda_margin" in data:
-        value = data["ebitda_margin"]
-        data["ebitda_margin"] = float(value.rstrip("%")) / (100 if value.endswith("%") else 1)
-    elif data.get("revenue_aud") and data.get("ebitda_aud") is not None:
-        data["ebitda_margin"] = data["ebitda_aud"] / data["revenue_aud"]
+    _normalise_directory_fields(data)
+    _parse_numbers(data)
     data.setdefault("succession_signals", succession_signals(
         data.get("description", ""), data.get("est_owner_age")
     ))
